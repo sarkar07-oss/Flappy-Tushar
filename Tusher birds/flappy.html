@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Custom Flappy Bird</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+  body {
+    background: linear-gradient(to bottom, #70c5ce, #fff);
+    overflow: hidden;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+  }
+  canvas {
+    background: #70c5ce;
+    border: 3px solid #333;
+    border-radius: 10px;
+  }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="400" height="600"></canvas>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+let frames = 0;
+const DEGREE = Math.PI / 180;
+
+// 🐤 Load your custom bird image
+const birdSprite = new Image();
+birdSprite.src = "final.png"; // use your uploaded image file
+
+// 🎵 Background music
+const bgMusic = new Audio("bg.mp3"); // your uploaded music file
+bgMusic.loop = true;
+bgMusic.volume = 0.3;
+
+const state = {
+  current: 0,
+  getReady: 0,
+  game: 1,
+  over: 2,
+};
+
+const gameOverImg = new Image();
+gameOverImg.src = "tushar.jpeg";
+
+// 🎮 Control game
+canvas.addEventListener("click", function () {
+  switch (state.current) {
+    case state.getReady:
+      state.current = state.game;
+      bgMusic.play(); // start music when game begins
+      break;
+    case state.game:
+      bird.flap();
+      break;
+    case state.over:
+      state.current = state.getReady;
+      pipes.reset();
+      bird.speedReset();
+      score.reset();
+      bgMusic.pause();
+      bgMusic.currentTime = 0;
+      break;
+  }
+});
+
+// 🐦 Bird settings
+const bird = {
+  x: 50,
+  y: 150,
+  width: 45,  // a bit larger for your image
+  height: 45,
+  gravity: 0.25,
+  jump: 4.6,
+  speed: 0,
+  rotation: 0,
+
+  draw() {
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.rotation);
+    ctx.drawImage(birdSprite, -this.width / 2, -this.height / 2, this.width, this.height);
+    ctx.restore();
+  },
+
+  flap() {
+    this.speed = -this.jump;
+  },
+
+  update() {
+    if (state.current == state.getReady) {
+      this.y = 150;
+      this.rotation = 0;
+    } else {
+      this.speed += this.gravity;
+      this.y += this.speed;
+
+      if (this.y + this.height / 2 >= canvas.height - 50) {
+        this.y = canvas.height - 50 - this.height / 2;
+        if (state.current == state.game) {
+          state.current = state.over;
+        }
+      }
+
+      if (this.speed >= this.jump) {
+        this.rotation = 90 * DEGREE;
+      } else {
+        this.rotation = -25 * DEGREE;
+      }
+    }
+  },
+
+  speedReset() {
+    this.speed = 0;
+  },
+};
+
+// 🌿 Pipes
+const pipes = {
+  position: [],
+  width: 53,
+  height: 400,
+  gap: 200, // wider gap for easier play
+  maxYPos: -150,
+  dx: 2,
+
+  draw() {
+    for (let i = 0; i < this.position.length; i++) {
+      let p = this.position[i];
+      ctx.fillStyle = "#008000";
+      ctx.fillRect(p.x, p.y, this.width, this.height);
+      ctx.fillRect(p.x, p.y + this.height + this.gap, this.width, this.height);
+    }
+  },
+
+  update() {
+    if (state.current !== state.game) return;
+
+    if (frames % 100 === 0) {
+      this.position.push({
+        x: canvas.width,
+        y: this.maxYPos * (Math.random() + 1),
+      });
+    }
+
+    for (let i = 0; i < this.position.length; i++) {
+      let p = this.position[i];
+      p.x -= this.dx;
+
+      // Collision
+      if (
+        bird.x + bird.width / 2 > p.x &&
+        bird.x - bird.width / 2 < p.x + this.width &&
+        (bird.y - bird.height / 2 < p.y + this.height ||
+          bird.y + bird.height / 2 > p.y + this.height + this.gap)
+      ) {
+        state.current = state.over;
+      }
+
+      // Remove pipes when off-screen
+      if (p.x + this.width <= 0) {
+        this.position.shift();
+        score.value += 1;
+      }
+    }
+  },
+
+  reset() {
+    this.position = [];
+  },
+};
+
+// 🧮 Score
+const score = {
+  value: 0,
+  draw() {
+    ctx.fillStyle = "#000";
+    ctx.font = "35px Arial";
+    ctx.fillText(this.value, canvas.width / 2, 50);
+  },
+  reset() {
+    this.value = 0;
+  },
+};
+
+// 🖼️ Draw + update
+function draw() {
+  ctx.fillStyle = "#70c5ce";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  pipes.draw();
+  bird.draw();
+
+  if (state.current === state.getReady) {
+    ctx.fillStyle = "#000";
+    ctx.font = "30px Arial";
+    ctx.fillText("SURU KOR BC!", 100, 250);
+  }
+  if (state.current === state.over) {
+  // Fade background
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // 🖼️ Show Game Over image
+  const imgWidth = 250;
+  const imgHeight = 200;
+  const imgX = (canvas.width - imgWidth) / 2;
+  const imgY = 180;
+  ctx.drawImage(gameOverImg, imgX, imgY, imgWidth, imgHeight);
+
+  // 🧮 Show score
+  ctx.fillStyle = "white";
+  ctx.font = "28px Arial";
+  ctx.fillText("Score: " + score.value, 150, 420);
+
+  // 🔁 Restart message
+  ctx.font = "20px Arial";
+  ctx.fillText("Click to Restart", 130, 460);
+}
+
+  score.draw();
+}
+
+function update() {
+  bird.update();
+  pipes.update();
+}
+
+function loop() {
+  update();
+  draw();
+  frames++;
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
